@@ -7,7 +7,7 @@ MUST follow.
 
 Every principle consists of:
 
-1. **ID and title**: a short identifier (P1–P12) used to reference the principle in specs, plans
+1. **ID and title**: a short identifier (P1–P13) used to reference the principle in specs, plans
    and reviews.
 2. **Rules**: statements using RFC 2119 keywords:
    - MUST / MUST NOT: mandatory, no exceptions.
@@ -161,6 +161,18 @@ choices.
 
 **Verification**: branch ruleset on main; AI review of every PR; human review.
 
+### P13 – Localization
+
+- All user-facing texts (UI labels, messages, and error messages returned by the API) MUST come
+  from localization resources; hardcoded user-facing strings MUST NOT be used.
+- Adding a new language MUST require only new resource files, no code changes.
+- Czech is the only language for now.
+
+**Rationale**: the app is Czech-only today, but adding languages must stay cheap.
+
+**Verification**: a test that fails on hardcoded user-facing strings where feasible; AI review;
+human review.
+
 ## Governance
 
 ### Authority
@@ -199,4 +211,4 @@ reused: a removed principle keeps its ID retired.
   feature.
 - The automated PR review (P12) and the human reviewer check every PR against this constitution.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05
+**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-10
