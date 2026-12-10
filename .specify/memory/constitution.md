@@ -150,10 +150,12 @@ choices.
 
 ### P12 – Workflow
 
-- Changes MUST reach main only via pull requests, squash merged. Each PR MUST implement a single
-  task (or a small group of closely related tasks) from tasks.md.
+- Changes MUST reach main only via pull requests, squash merged.
+- Feature PRs MUST implement a single task (or a small group of closely related tasks) from
+  tasks.md. Documentation, constitution and maintenance PRs are exempt but MUST have a single
+  purpose.
 - Commit messages MUST follow Conventional Commits.
-- Code and identifiers MUST be in English.
+- Everything in the repository MUST be in English, except localization resources (P13).
 - Every PR MUST receive an automated review by a separate Claude instance that checks the change
   against this constitution. The review is advisory; a human makes the merge decision.
 
@@ -211,4 +213,4 @@ reused: a removed principle keeps its ID retired.
   feature.
 - The automated PR review (P12) and the human reviewer check every PR against this constitution.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-10
+**Version**: 1.2.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-11
