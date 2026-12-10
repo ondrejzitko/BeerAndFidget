@@ -424,7 +424,6 @@ test-results/
 
 # Mac bundle stuff
 *.dmg
-*.app
 
 # content below from: https://github.com/github/gitignore/blob/master/Global/macOS.gitignore
 # General
@@ -489,6 +488,10 @@ $RECYCLE.BIN/
 .claude/settings.local.json
 
 # Secrets
-.env
-.env.*
-appsettings.*.local.json
+.env*
+*.p8
+*.pem
+*.pfx
+*.key
+appsettings.[Ll]ocal.json
+appsettings.*.[Ll]ocal.json
