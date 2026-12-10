@@ -485,10 +485,10 @@ $RECYCLE.BIN/
 # macOS
 .DS_Store
 
-# Claude Code – osobní lokální nastavení
+# Claude Code - personal local settings
 .claude/settings.local.json
 
-# Tajné údaje
+# Secrets
 .env
 .env.*
 appsettings.*.local.json
