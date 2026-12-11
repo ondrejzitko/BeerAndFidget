@@ -5,6 +5,7 @@ Features planned after the first version. None of them may be implemented before
 ## Accounts
 - Nickname change.
 - Changing account email.
+- Sign in with Apple.
 
 ## Drinks
 - Catalog of specific drinks (brand, volume, ABV) selectable instead of a generic unit.
