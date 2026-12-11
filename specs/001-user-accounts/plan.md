@@ -48,7 +48,7 @@ Checked before research and again after design. "Open" items need a human decisi
 |-----------|--------|-----------------------|
 | P1 Technology stack | Pass | .NET 10, Blazor WebAssembly, PostgreSQL with EF Core, Razor Class Library |
 | P2 Modular monolith | Pass | One deployable unit; module rules in the component diagram, enforced by architecture tests |
-| P3 Design first | **Open** | Diagrams changed for the new hosting; approval pending below |
+| P3 Design first | Pass | Diagrams approved, see below |
 | P4 API contracts | Pass | [HTTP contract](contracts/http-api.md): versioned DTOs, FluentValidation, Problem Details, OpenAPI test |
 | P5 Testing | Pass, CI pending | Four test projects; a human adds the [CI draft](ci/ci.yml) |
 | P6 Requirements notation | Pass | The spec uses EARS and Given/When/Then |
@@ -81,15 +81,13 @@ separate modules. Nothing on the roadmap is blocked.
 
 *GATE: A human MUST approve the diagrams before `/speckit-tasks` or any implementation.*
 
-**Status**: PENDING
+**Status**: APPROVED
 
-**Approved by**: -
+**Approved by**: Ondřej Zítko
 
-**Approved on**: -
+**Approved on**: 2026-12-11
 
-Reset after the change of hosting: the container diagram now shows the client as a PWA, and a
-deployment diagram was added. The earlier approval (Ondřej Zítko, 2026-12-11) covered the other
-diagrams, which are unchanged.
+Approved again after the change of hosting (PWA client, new deployment diagram).
 
 <!--
   AI agents MUST leave the status PENDING. They may record APPROVED, with the approver and date, only

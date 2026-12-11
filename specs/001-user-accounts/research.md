@@ -144,7 +144,11 @@ the provider's site before signing up.**
 - **Quota denial of service**: someone sending many sign-in attempts could use up the daily CPU and
   stop the app until midnight UTC. Mitigations: per-IP limits, a global cap on password checks per
   minute, and the lockout, which skips password checks.
-- **Not checked**: whether App Service offers a .NET 10 Linux runtime stack. If not, deploy self-contained.
+- **Confirmed in the portal (Ondřej Zítko, 2026-12-11)**: .NET 10 on Linux with code deployment, and F1 in
+  West Europe, are available on the subscription. The app is deployed framework-dependent.
+- **Hostname**: the default address gets a random suffix (for example
+  `beerandfidget-<random>.westeurope-01.azurewebsites.net`). It MUST NOT appear in code; email links
+  use the public base address from configuration (R17).
 
 ## R14: CI and deployment
 
@@ -188,7 +192,8 @@ Package versions are pinned during implementation; NuGet is not reachable from t
   platform-specific code. Platform differences live only in deployment configuration: the deploy
   workflow, environment variables and portal settings. The same build runs locally, in the Dockerfile's
   container and on App Service.
-- **Examples**: forwarded headers through `ASPNETCORE_FORWARDEDHEADERS_ENABLED`; settings through
-  environment variables; no reliance on a local disk.
+- **Examples**: forwarded headers through `ASPNETCORE_FORWARDEDHEADERS_ENABLED`; settings, including the
+  public base address `App:PublicBaseUrl`, through environment variables; no hostname in code; no
+  reliance on a local disk.
 - **Enforcement**: an architecture test fails if a `src/` project references a cloud-platform SDK
   package (names starting with `Azure.`, `Microsoft.Azure.`, `Google.Cloud.` or `AWSSDK.`).
