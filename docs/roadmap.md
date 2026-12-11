@@ -2,6 +2,11 @@
 
 Features planned after the first version. None of them may be implemented before it has an approved spec.
 
+## Launch prerequisites
+Required before inviting the first users.
+- Privacy notice page: which services process personal data (hosting, database, email, Google
+  sign-in, Cloudflare Turnstile) and why.
+
 ## Accounts
 - Nickname change.
 - Changing account email.
