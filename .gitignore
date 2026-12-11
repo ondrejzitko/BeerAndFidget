@@ -489,6 +489,7 @@ $RECYCLE.BIN/
 
 # Secrets
 .env*
+!.env.example
 *.p8
 *.pem
 *.pfx
