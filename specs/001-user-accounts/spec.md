@@ -10,7 +10,7 @@
 either with email + password, or with 'Continue with Google' / 'Continue with Apple'. Covers
 registration, nickname, profile, account linking, sessions, password reset and account deletion,
 with a Czech UI. Out of scope: friends and friend search (including QR invites), nickname changes,
-everything else in docs/roadmap.md."
+everything else in docs/roadmap.md." Sign in with Apple was later moved to the roadmap.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -33,7 +33,8 @@ nickname and reach the app.
 
 1. **Given** a visitor with an unused email, **When** they register with it and a 10-character
    password and tick "I am 18 or older", **Then** they receive a verification link and see a screen
-   telling them to check their email, with a clearly visible "Resend link" action.
+   telling them to check their email, with the note "Didn't get the email? Check your spam folder"
+   and a clearly visible "Resend link" action.
 2. **Given** a visitor on the registration form, **When** they submit a 9-character password,
    **Then** registration is refused with a message stating the minimum length.
 3. **Given** a registered user who has not verified their email, **When** they sign in with the
@@ -50,7 +51,7 @@ nickname and reach the app.
    already exists.
 9. **Given** a visitor on the registration form, **When** they submit it without ticking "I am 18 or
    older", **Then** registration is refused and no account is created.
-10. **Given** a verification link sent more than 10 minutes ago, **When** it is opened, **Then** the
+10. **Given** a verification link sent more than 20 minutes ago, **When** it is opened, **Then** the
     user is told it has expired and can choose "Resend link" to get a new one.
 11. **Given** someone registered another person's email and never verified it, **When** the real owner
     registers with that email and verifies it, **Then** only the owner's password works.
@@ -62,24 +63,23 @@ nickname and reach the app.
     that email is locked for 1 minute, even with the correct password.
 15. **Given** a lock that has ended, **When** 5 more attempts in a row fail, **Then** the next lock
     lasts 5 minutes, then 15 minutes, then 1 hour for that and every further series.
-16. **Given** an account with a password lock, **When** its owner continues with Google or Apple,
+16. **Given** an account with a password lock, **When** its owner continues with Google,
     **Then** they are signed in normally.
 
 ---
 
-### User Story 2 - Continue with Google or Apple (Priority: P2)
+### User Story 2 - Continue with Google (Priority: P2)
 
-A user signs in with their Google or Apple account instead of a password. If their verified email
+A user signs in with their Google account instead of a password. If their verified email
 already belongs to an account, they get into that same account.
 
 **Why this priority**: It removes the biggest sign-up obstacle, but the app is usable without it.
 
-**Independent Test**: Sign in with a Google account and with an Apple account that are new to the
-app, choose a nickname, sign out, sign in again and reach the same account.
+**Independent Test**: Sign in with a Google account that is new to the app, choose a nickname, sign out, sign in again and reach the same account.
 
 **Acceptance Scenarios**:
 
-1. **Given** a visitor new to the app, **When** they continue with Google or Apple and tick "I am 18 or
+1. **Given** a visitor new to the app, **When** they continue with Google and tick "I am 18 or
    older", **Then** an account is created and they must choose a nickname before using the app.
 2. **Given** a user with a verified password account, **When** they continue with Google using the
    same email, **Then** they are signed in to their existing account with their existing nickname.
@@ -88,9 +88,9 @@ app, choose a nickname, sign out, sign in again and reach the same account.
 4. **Given** someone registered another person's email with a password and never verified it,
    **When** the real owner continues with Google using that email, **Then** the owner gets a new
    account and the earlier password does not work for it.
-5. **Given** a visitor at the Google or Apple screen, **When** they cancel, **Then** they return to
+5. **Given** a visitor at the Google screen, **When** they cancel, **Then** they return to
    the sign-in screen and no account is created.
-6. **Given** a visitor new to the app who continued with Google or Apple, **When** they do not tick "I
+6. **Given** a visitor new to the app who continued with Google, **When** they do not tick "I
    am 18 or older", **Then** no account is created.
 
 ---
@@ -210,12 +210,11 @@ A user adds, changes or removes their real name and profile photo.
   counted as a failed attempt.
 - **Repeated failed attempts for an email that has no account**: locked in the same way, so the lock
   does not reveal whether the account exists.
-- **Google or Apple provides no verified email for a new user**: sign-in is refused with an
+- **Google provides no verified email for a new user**: sign-in is refused with an
   explanation.
-- **The user's email at Google or Apple changes later**: they still reach their original account.
-- **Apple "Hide My Email"**: the address Apple provides differs from the user's real one, so it
-  leads to a separate account.
-- **Google or Apple is unavailable**: the user sees an error; password sign-in still works.
+- **The user's email at Google changes later**: they still reach their original account.
+
+- **Google is unavailable**: the user sees an error; password sign-in still works.
 - **Account abandoned at the nickname step**: the user returns to that step at the next sign-in, and
   can also delete the account there.
 - **Uploaded file is not an image, or is damaged**: refused; the current photo stays.
@@ -235,12 +234,13 @@ of numerical order. "The system" means BeerAndFidget.
 - **FR-003**: The system MUST NOT impose composition rules on passwords (such as required digits or
   symbols).
 - **FR-004**: When a visitor registers with an email that has no account, the system MUST send a
-  single-use verification link, valid for 10 minutes, to that email.
+  single-use verification link, valid for 20 minutes, to that email.
 - **FR-005**: If a user enters a correct password while their email is unverified, then the system
   MUST refuse sign-in and offer to send a new verification link.
 - **FR-054**: While a user is waiting to verify their email, the system MUST show a clearly visible
-  "Resend link" action that sends a new verification link.
-- **FR-055**: When an email is verified by any method (verification link, Google or Apple), the system
+  "Resend link" action that sends a new verification link, together with a note to check the spam
+  folder.
+- **FR-055**: When an email is verified by any method (verification link or Google), the system
   MUST discard every other unverified registration for that email, including its password.
 - **FR-006**: When a visitor registers with an email that already has an account, the system MUST
   leave that account unchanged and notify its owner by email.
@@ -270,11 +270,11 @@ of numerical order. "The system" means BeerAndFidget.
   the lock escalation.
 - **FR-059**: When a user completes a password reset, the system MUST remove the lock and reset the
   failed-attempt counter and the lock escalation.
-- **FR-060**: While password sign-in is locked, the system MUST still allow sign-in with Google and
-  Apple.
-- **FR-015**: The system MUST offer sign-in with Google and with Apple; these are the only supported
-  external providers (constitution P9).
-- **FR-016**: If sign-in with Google or Apple fails or is cancelled, then the system MUST return the
+- **FR-060**: While password sign-in is locked, the system MUST still allow sign-in
+  with Google.
+- **FR-015**: The system MUST offer sign-in with Google; it is the only supported external provider
+  (constitution P9).
+- **FR-016**: If sign-in with Google fails or is cancelled, then the system MUST return the
   user to the sign-in screen without creating an account.
 - **FR-017**: While a visitor is not signed in, the system MUST allow access only to registration,
   email verification, sign-in and password reset.
@@ -300,16 +300,16 @@ of numerical order. "The system" means BeerAndFidget.
 #### Account linking
 
 - **FR-026**: The system MUST NOT allow more than one account with the same verified email.
-- **FR-027**: When a user first signs in with Google or Apple using a verified email that belongs to
+- **FR-027**: When a user first signs in with Google using a verified email that belongs to
   an account, the system MUST sign them in to that account.
-- **FR-028**: When a user first signs in with Google or Apple using a verified email that has no
+- **FR-028**: When a user first signs in with Google using a verified email that has no
   account and confirms their age (FR-011), the system MUST create an account with that email already
   verified.
-- **FR-029**: The system MUST NOT link a Google or Apple identity to an unverified registration; FR-055
+- **FR-029**: The system MUST NOT link a Google identity to an unverified registration; FR-055
   applies instead.
-- **FR-030**: When a user returns with a Google or Apple identity already linked to an account, the
+- **FR-030**: When a user returns with a Google identity already linked to an account, the
   system MUST sign them in to that account even if the email at the provider has changed.
-- **FR-031**: If Google or Apple provides no verified email for an identity that is not yet linked,
+- **FR-031**: If Google provides no verified email for an identity that is not yet linked,
   then the system MUST refuse sign-in and explain why.
 - **FR-062**: The system MUST NOT offer a way to change an account's email.
 
@@ -379,8 +379,8 @@ of numerical order. "The system" means BeerAndFidget.
 
 - **User account**: A person using the app. Has a permanent internal ID, one verified email (private,
   never changes), confirmation of being 18 or older and, once chosen, one unique nickname.
-- **Sign-in method**: A way into an account: a password, Google or Apple. An account has at least
-  one and may have all three.
+- **Sign-in method**: A way into an account: a password or Google. An account has at least one
+  and may have both.
 - **Profile**: Optional photo (visible to signed-in users) and real name (friends only) of one account.
 - **Session**: A signed-in device of one account, with its time of last activity.
 - **Email link**: A single-use, time-limited link that verifies an email or resets a password.
@@ -392,7 +392,7 @@ of numerical order. "The system" means BeerAndFidget.
 
 - **SC-001**: A new user can register by email, verify it and choose a nickname in under 3 minutes,
   excluding email delivery time.
-- **SC-002**: A new user can get into the app with Google or Apple, including choosing a nickname,
+- **SC-002**: A new user can get into the app with Google, including choosing a nickname,
   in under 1 minute.
 - **SC-003**: 95% of verification and reset emails are sent within 1 minute of the request.
 - **SC-004**: In 100% of tested combinations of sign-in methods, one verified email leads to exactly
@@ -409,23 +409,24 @@ of numerical order. "The system" means BeerAndFidget.
 - **Friends**: the friends feature does not exist yet, so for now nobody but the user sees their real
   name.
 - **Photo visibility**: "anyone who finds the user" means signed-in users; visitors see no profiles.
-- **External profile data**: the name and photo held by Google or Apple are not imported.
+- **External profile data**: the name and photo held by Google are not imported.
 - **Inactivity**: counted separately for each device; any use of the app while signed in is activity.
-- **Manual linking**: accounts with different emails cannot be joined. This includes accounts made
-  with Apple "Hide My Email".
+- **Manual linking**: accounts with different emails cannot be joined.
 - **Deletion scope**: friendships, limits, vault, drink history and shared records do not exist yet.
   Each feature that adds them must also cover deletion under FR-049 to FR-052.
 - **Backups**: deleted data may remain in backups for up to 30 days; it is not restored to use.
 
 ### Dependencies
 
-- An email delivery service, and app registrations with Google and Apple. Any recurring cost,
-  including Apple's developer membership, needs human approval first (constitution P11).
+- An email delivery service and an app registration with Google. Any recurring cost needs human
+  approval first (constitution P11).
 - Diagrams approved by a human are required before implementation (constitution P3).
 
 ### Out of Scope
 
 - Friends and friend search, including QR invites
 - Nickname changes
+- Sign in with Apple (on the roadmap)
+
 - Changing an account's email
 - Everything else in docs/roadmap.md
