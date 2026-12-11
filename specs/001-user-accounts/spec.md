@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-10
 
-**Status**: Draft
+**Status**: Approved
 
 **Input**: User description: "User accounts and sign-in. Users can create an account and sign in
 either with email + password, or with 'Continue with Google' / 'Continue with Apple'. Covers
@@ -203,7 +203,10 @@ A user adds, changes or removes their real name and profile photo.
 - **Verification link opened on another device**: the email is verified; the user then signs in on
   any device.
 - **Email repeatedly registered before verification**: a link activates only the password from its
-  own registration attempt; once the email is verified by any method, the others stop working.
+  own registration attempt; once the email is verified by any method, the others stop working. At
+  most 5 attempts are kept; a 6th discards the oldest, with the same response as always.
+- **Many password checks at once across all users**: further checks wait until the next minute
+  (FR-066); attempts refused this way do not count as failed attempts.
 - **Password reset requested for an unverified registration**: handled as an email with no account, so
   no reset link is sent; the user registers again or resends the verification link.
 - **Attempt made while password sign-in is locked**: refused without checking the password, and not
@@ -233,6 +236,8 @@ of numerical order. "The system" means BeerAndFidget.
   state the minimum length.
 - **FR-003**: The system MUST NOT impose composition rules on passwords (such as required digits or
   symbols).
+- **FR-067**: If a chosen password has more than 128 characters, then the system MUST reject it and
+  state the maximum length.
 - **FR-004**: When a visitor registers with an email that has no account, the system MUST send a
   single-use verification link, valid for 20 minutes, to that email.
 - **FR-005**: If a user enters a correct password while their email is unverified, then the system
@@ -242,6 +247,9 @@ of numerical order. "The system" means BeerAndFidget.
   folder.
 - **FR-055**: When an email is verified by any method (verification link or Google), the system
   MUST discard every other unverified registration for that email, including its password.
+- **FR-068**: When a visitor registers with an email that already has 5 unverified registrations,
+  the system MUST discard the oldest of them, including its password and link, and MUST respond
+  exactly as to any other registration (FR-007).
 - **FR-006**: When a visitor registers with an email that already has an account, the system MUST
   leave that account unchanged and notify its owner by email.
 - **FR-007**: The system MUST NOT reveal, in any registration or password reset response, whether an
@@ -272,6 +280,12 @@ of numerical order. "The system" means BeerAndFidget.
   failed-attempt counter and the lock escalation.
 - **FR-060**: While password sign-in is locked, the system MUST still allow sign-in
   with Google.
+- **FR-066**: If the number of password checks across all users in the current minute has reached the
+  configured cap (10 by default), then the system MUST refuse further password checks until the
+  minute ends, with a "try again later" message and the time to wait. Password checks are sign-in,
+  registration, password reset completion and password change. This is an accepted exception to
+  FR-001, FR-012, FR-041 and FR-043: it protects the free host's daily processor quota, without which
+  the app would stop for everyone until midnight UTC.
 - **FR-015**: The system MUST offer sign-in with Google; it is the only supported external provider
   (constitution P9).
 - **FR-016**: If sign-in with Google fails or is cancelled, then the system MUST return the
@@ -287,12 +301,13 @@ of numerical order. "The system" means BeerAndFidget.
   before checking and storing it.
 - **FR-020**: The system MUST accept a nickname only if it has 3 to 20 characters and consists solely of
   Latin, Cyrillic or Greek letters (including diacritics), digits 0–9 and the separators space, dot,
-  underscore and hyphen.
+  underscore and hyphen. Characters are counted as Unicode code points after NFC normalization.
 - **FR-061**: If a nickname starts or ends with a separator, or contains two separators in a row, then
   the system MUST reject it.
-- **FR-021**: The system MUST keep nicknames unique and case-sensitive.
+- **FR-021**: The system MUST keep nicknames unique and case-sensitive, and MUST match them by exact
+  letter case wherever they are looked up.
 - **FR-022**: If a nickname is invalid or taken, then the system MUST reject it and state the reason.
-- **FR-023**: The system MUST match nicknames by exact letter case wherever they are looked up.
+- **FR-023**: Merged into FR-021.
 - **FR-024**: The system MUST NOT offer a way to change a chosen nickname.
 - **FR-025**: The system MUST identify users in all stored records by a permanent internal ID, never
   by nickname.

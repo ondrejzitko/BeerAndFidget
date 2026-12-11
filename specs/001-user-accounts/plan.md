@@ -36,7 +36,7 @@ code deployment); current desktop and mobile browsers, installable as a PWA
 **Constraints**: 0 EUR/month; hosting-independent code (research R17); F1 quotas of 60 CPU minutes
 a day and 165 MB outbound data a day; compressed first download of the client at most 3 MB
 
-**Scale/Scope**: up to about 100 users; 6 user stories, 65 functional requirements
+**Scale/Scope**: up to about 100 users; 6 user stories, 67 functional requirements
 
 ## Constitution Check
 
@@ -50,14 +50,14 @@ Checked before research and again after design. "Open" items need a human decisi
 | P2 Modular monolith | Pass | One deployable unit; module rules in the component diagram, enforced by architecture tests |
 | P3 Design first | Pass | Diagrams approved, see below |
 | P4 API contracts | Pass | [HTTP contract](contracts/http-api.md): versioned DTOs, FluentValidation, Problem Details, OpenAPI test |
-| P5 Testing | Pass, CI pending | Four test projects; a human adds the [CI draft](ci/ci.yml) |
+| P5 Testing | Pass, CI pending | Four test projects; a human installs the [CI draft](ci/ci.yml) after Phase 2 |
 | P6 Requirements notation | Pass | The spec uses EARS and Given/When/Then |
 | P7 Domain rules | Pass | Rules in the domain layer; UTC only; fake clock and daylight saving tests |
 | P8 Extensibility | Pass | Checked against docs/roadmap.md, see below |
-| P9 Security | Pass | Identity only; sign-in required by default; workflows drafted, not installed |
+| P9 Security | Pass | Identity only; sign-in required by default; workflows installed only by a human |
 | P10 Observability | Pass | Structured logs, OpenTelemetry; no emails, passwords or links in logs |
 | P11 Cost | Pass | 0 EUR/month, no payment card on file, see Infrastructure Costs |
-| P12 Workflow | Pass, review pending | One task per PR; a human adds the [review draft](ci/claude-review.yml) |
+| P12 Workflow | Pass | One task per PR; the [review workflow](ci/claude-review.yml) is installed on `main` (PR #13) |
 | P13 Localization | Pass | Czech resources; tests reject hardcoded texts |
 
 **Roadmap check (P8)**: nickname and email changes stay possible because everything refers to the
@@ -191,9 +191,9 @@ Rules 5 and 6 run in the integration test project because they need the running 
 ## Delivery Notes
 
 - **Order**: skeleton first, then user stories by priority. Each task is one PR.
-- **CI timing**: add `ci.yml` right after the skeleton is merged. Earlier, there is nothing to build
-  and every PR would fail. Then make `build-and-test` a required check on `main`.
-- **Review timing**: `claude-review.yml` can be added now.
+- **CI timing**: install `ci.yml` after Phase 2 (task T025), when the skeleton and its tests exist.
+  Earlier, there is little to build and test. Then make `build-and-test` a required check on `main`.
+- **Review**: `claude-review.yml` is installed on `main` (PR #13), identical to the draft.
 - **Hosting**: production is Azure App Service F1 with code deployment. A human sets up the deploy
   workflow and the keep-alive after `docs/deployment.md` is written.
 - **Sandbox**: implementation needs the .NET SDK; Microsoft's download domains will be requested then.

@@ -42,6 +42,9 @@ Request and response DTOs live in `BeerAndFidget.Accounts.Contracts`, namespace 
 | GET `/users/{id}/photo` | Full | - | 200 JPEG | 404 |
 
 `email_not_verified` is returned only for a correct password, so it reveals nothing to strangers.
-Any endpoint may return 429 when the per-IP rate limit is exceeded.
+Any endpoint may return 429 when the per-IP rate limit is exceeded. POST `/registrations`, POST
+`/sessions`, POST `/password-resets/complete` and POST `/me/password` also return 429
+`password_checks_busy` with `Retry-After` when the global cap on password checks is reached (FR-066).
+A password over 128 characters is a validation error (FR-067).
 
 Operational, not in OpenAPI: GET `/health` (Public). It does not touch the database, so Neon can sleep.

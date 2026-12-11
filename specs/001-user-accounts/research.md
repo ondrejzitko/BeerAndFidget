@@ -33,7 +33,8 @@ the provider's site before signing up.**
 
 - **Decision**: each registration attempt is its own ASP.NET Core Identity user with
   `EmailConfirmed = false`. A partial unique index allows one *verified* user per email. The Identity
-  user name is the internal ID. At most 5 unverified attempts per email are kept.
+  user name is the internal ID. At most 5 unverified attempts per email are kept; a 6th discards the
+  oldest, and the response stays identical (FR-068, FR-007).
 - **Rationale**: FR-055 needs several attempts with different passwords, while P9 forbids custom
   password storage. Identity hashes every password.
 - **Consequence**: `FindByEmailAsync` fails when an email has several rows, so it MUST NOT be used.
@@ -139,11 +140,31 @@ the provider's site before signing up.**
   cancelled and deployed resources are decommissioned, with 90 days to upgrade to pay-as-you-go.
 - Region restrictions are not documented; confirm in the portal that West Europe accepts F1.
 
+**Global cap on password checks (FR-066)**
+
+Password hashing is the most expensive operation: Identity uses PBKDF2 with HMAC-SHA512 and 100,000
+iterations. On a shared, 32-bit F1 core one hash is estimated at **0.1 CPU seconds**; this is an
+estimate to be measured after the first deployment (task T073), and the cap is a setting, so it can be
+adjusted without code changes.
+
+| Quota | Budget | Share given to hashing | Hashes allowed | Per minute |
+|-------|--------|------------------------|----------------|------------|
+| CPU per day | 3,600 s | 40% = 1,440 s | 14,400 a day | 14,400 / 1,440 min = **10** |
+| CPU per 5 minutes | 180 s | 40% = 72 s | 720 per 5 min | 144 |
+
+The daily quota is the binding one, so the cap is **10 password checks per minute**, the same for all
+users together. Even an attacker using it fully all day consumes 10 x 1,440 x 0.1 s = 1,440 s = 24 CPU
+minutes, leaving 36 minutes a day for everything else; per 5 minutes it uses 5 s of the 180 s allowed.
+For about 100 users with 14-day sessions, 10 checks a minute is far above normal use.
+
 **Accepted risks**
 
 - **Quota denial of service**: someone sending many sign-in attempts could use up the daily CPU and
-  stop the app until midnight UTC. Mitigations: per-IP limits, a global cap on password checks per
-  minute, and the lockout, which skips password checks.
+  stop the app until midnight UTC. Mitigations: per-IP limits, the global cap above, and the lockout,
+  which skips password checks.
+- **Cap denial of service**: the same attacker can keep the cap full, so real users get "try again
+  later" for password operations. Accepted (FR-066): it is temporary and keeps the app running,
+  while existing sessions and Google sign-in are not affected.
 - **Confirmed in the portal (Ondřej Zítko, 2026-12-11)**: .NET 10 on Linux with code deployment, and F1 in
   West Europe, are available on the subscription. The app is deployed framework-dependent.
 - **Hostname**: the default address gets a random suffix (for example

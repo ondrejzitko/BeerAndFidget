@@ -43,5 +43,6 @@ PostgreSQL.
 | 9 | Delete the account with the wrong nickname case, then the right one | Refused, then deleted | 5 |
 | 10 | Register again with the same email and nickname | Accepted, empty account | 5 |
 | 11 | With Google configured: sign in using the email of a password account | Same account opens | 2 |
+| 12 | As a second user who is not a friend, open the first user's profile | Nickname and photo shown; real name and email not shown | 6 |
 
 Time-dependent rules (14 days, 7 days, long locks) are covered by automated tests with a fake clock.
