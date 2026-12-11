@@ -8,6 +8,7 @@ Features planned after the first version. None of them may be implemented before
 
 ## Drinks
 - Catalog of specific drinks (brand, volume, ABV) selectable instead of a generic unit.
+- Offline queue for logging drinks in the PWA, so a slow or unreachable server is never noticed.
 
 ## Gamification
 - Time-limited events that change game rules (bonuses, penalties, temporary limits).
