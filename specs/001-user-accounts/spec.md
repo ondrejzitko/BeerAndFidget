@@ -14,6 +14,8 @@ everything else in docs/roadmap.md."
 
 ## User Scenarios & Testing *(mandatory)*
 
+**Tests**: Automated tests are explicitly requested for every user story (constitution P5).
+
 Story priorities (P1–P3) below rank the stories. References to the project's principles are always
 written as "constitution P1", "constitution P13" and so on.
 
@@ -419,7 +421,6 @@ of numerical order. "The system" means BeerAndFidget.
 
 - An email delivery service, and app registrations with Google and Apple. Any recurring cost,
   including Apple's developer membership, needs human approval first (constitution P11).
-- docs/roadmap.md, which bounds the scope, is not in the repository yet (constitution P8).
 - Diagrams approved by a human are required before implementation (constitution P3).
 
 ### Out of Scope
