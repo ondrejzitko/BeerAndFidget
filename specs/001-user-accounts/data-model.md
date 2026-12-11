@@ -73,7 +73,7 @@ Removed on successful sign-in, password reset (FR-058, FR-059) and account delet
 | `Id` | UUID | Primary key |
 | `UserId` | UUID | Recipient, deleted with the account |
 | `Kind` | enum | `VerifyEmail`, `ResetPassword`, `AccountExists` |
-| `CreatedAt`, `SentAt`, `Attempts` | | Sent during the request; retried at start-up and on the next email request. Removed 7 days after sending. Never contains the link |
+| `CreatedAt`, `SentAt`, `Attempts` | | Sent during the request; failures retried by an in-memory timer and at start-up. Removed 7 days after sending. Never contains the link |
 
 ## DataProtectionKey
 

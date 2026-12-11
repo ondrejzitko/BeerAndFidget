@@ -1,7 +1,9 @@
 # Research: User Accounts and Sign-In
 
-Checked on 2026-12-11. Hosting figures come from web search results; the providers' own pages could
-not be opened from the sandbox. **Confirm every limit on the provider's site before signing up.**
+Checked on 2026-12-11. Azure figures come from Microsoft's official documentation source
+([MicrosoftDocs/azure-docs](https://github.com/MicrosoftDocs/azure-docs)), because learn.microsoft.com is
+blocked in the sandbox. Neon and Brevo figures come from web search results. **Confirm the limits on
+the provider's site before signing up.**
 
 ## R1: Runtime
 
@@ -90,14 +92,16 @@ not be opened from the sandbox. **Confirm every limit on the provider's site bef
 ## R11: Sending email
 
 - **Decision**: an outbox table stores the kind of email and the user ID, never the link. The email is
-  sent while the request is being handled, and the response follows. Unsent emails are retried when the
-  instance starts and before the next email-sending request.
-- **Rationale**: Cloud Run's free, request-based billing pauses the processor after a response
-  ([docs](https://docs.cloud.google.com/run/docs/troubleshooting)), so background sending would stall.
+  sent while the request is handled, with a 5-second timeout, and then the response is returned. After
+  a failure, an in-memory timer retries with increasing delays. Unsent emails are also picked up when
+  the app starts.
+- **Rationale**: this works the same on every host, including hosts that pause between requests, so it
+  meets the hosting-independence rule (R17). Retries never poll the database, so Neon can sleep (R13).
 - **Timing (FR-007)**: registration always sends one email, to a new or an existing account. Password
   reset sends nothing for unknown emails, so its response waits for a fixed minimum time.
-- **Housekeeping**: expired registrations, old counters and sent emails are removed at instance start.
-  Queries also ignore expired rows, so a late cleanup never changes behavior.
+- **Housekeeping**: expired registrations, old counters and sent emails are removed at start-up and
+  once a day. Queries also ignore expired rows, so a late cleanup never changes behavior.
+- **Reviewed after Cloud Run was dropped**: kept, because none of it depends on the host.
 
 ## R12: Account deletion across modules
 
@@ -109,33 +113,46 @@ not be opened from the sandbox. **Confirm every limit on the provider's site bef
 
 | Need | Choice | Main limits | Alternatives |
 |------|--------|-------------|--------------|
-| API and client | **Google Cloud Run**, request-based billing, region `europe-west1` | Monthly free allowance per billing account: 2 million requests, 180,000 vCPU-seconds, 360,000 GiB-seconds ([pricing](https://cloud.google.com/run/pricing)). Scales to zero. Needs a billing account with a payment card | Render (free, no card, about 1 minute to wake). Azure App Service F1 (free, 60 CPU minutes a day) |
-| Container images | **Artifact Registry** | 0.5 GB free storage; keep only the last 3 images | GitHub Container Registry (pulls from outside Google may cost egress) |
+| API and client | **Azure App Service F1** (Free), Linux, code deployment, West Europe, on the existing Azure for Students subscription | See below | Render (free, about 1 minute to wake). Google Cloud Run (needs a payment card; egress to Europe is charged) |
 | PostgreSQL | **Neon** Free, AWS `eu-central-1` (Frankfurt) | 0.5 or 1 GB (sources differ), 100 compute hours a month, sleeps after 5 minutes ([limits](https://neon.com/faqs/free-plan-limits-and-quotas)) | Supabase Free (pauses inactive projects) |
 | Email | **Brevo** Free, HTTP API, no own domain | 300 emails a day, after account approval; the sender address is replaced, so emails may land in spam ([help](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders)) | Resend (free, but needs an own domain) |
+| Keep-alive | **cron-job.org** (free), GET `/health` every 5 minutes | External service; needs an account | UptimeRobot (free, 5-minute checks). GitHub Actions schedule (delays common; paused after 60 days without repository activity) |
 
-**Cloud Run findings**
+**F1 limits** ([limits table](https://github.com/MicrosoftDocs/azure-docs/blob/main/includes/azure-websites-limits.md), [quotas](https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/app-service/web-sites-monitor.md), [Always On](https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/app-service/configure-common.md))
 
-- **Egress**: the free 1 GB of outbound traffic covers North America only. Traffic to Europe is
-  reported at about 0.12 USD per GB. The web client is a few MB per first visit, so tens of users
-  would cost cents a month.
-- **Free-tier regions**: sources disagree on whether the free allowance applies outside some US
-  regions. `europe-west1` is a Tier 1 (cheapest) region; Frankfurt (`europe-west3`) is Tier 2.
-- **Processor**: request-based billing gives no processor time between requests, hence R11.
-- **Settings**: at most 1 instance, 512 MiB, startup CPU boost. Secrets in Secret Manager (6 free versions).
-- **Protection**: a budget alert at 1 EUR. It notifies but does not stop spending.
-- **Cold start**: a few seconds for .NET plus about a second to wake Neon.
+| Limit | Value | Effect on the design |
+|-------|-------|----------------------|
+| CPU per day | 60 minutes, reset at midnight UTC | Tight per-IP limits on password endpoints. Password hashing is the main CPU cost |
+| CPU per 5 minutes | 3 minutes | Same |
+| Outbound data per day | 165 MB, reset at midnight UTC | Small, cached client (R16). Cached photos |
+| Memory | 1,024 MB per plan | Workstation garbage collector |
+| Storage | 1 GB | Nothing stored on disk; all data is in PostgreSQL |
+| Instances | 1, shared | In-memory rate limiting and retries are fine |
+| Custom domain | None; `*.azurewebsites.net` with Microsoft's certificate | HTTPS Only on. UI and API share one origin |
+| Always On | Not available; the app unloads after 20 idle minutes | Keep-alive ping every 5 minutes |
+| Quota exceeded | App stopped with HTTP 403 until the quota resets | Accepted risk, see below |
 
-These figures come from web search results; Google's and Neon's pages could not be opened from the
-sandbox. **Confirm them in the Google Cloud console before deploying.**
+**Azure for Students** ([about](https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/education-hub/about-azure-for-students.md), [FAQ](https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/education-hub/faq.md))
+
+- 100 USD credit for 12 months, no payment card. F1 is free, so the credit is not used.
+- **It does not renew automatically.** Renew each year while still a student, or the subscription is
+  cancelled and deployed resources are decommissioned, with 90 days to upgrade to pay-as-you-go.
+- Region restrictions are not documented; confirm in the portal that West Europe accepts F1.
+
+**Accepted risks**
+
+- **Quota denial of service**: someone sending many sign-in attempts could use up the daily CPU and
+  stop the app until midnight UTC. Mitigations: per-IP limits, a global cap on password checks per
+  minute, and the lockout, which skips password checks.
+- **Not checked**: whether App Service offers a .NET 10 Linux runtime stack. If not, deploy self-contained.
 
 ## R14: CI and deployment
 
 - **Decision**: GitHub Actions, free for public repositories. Claude review uses a
   `CLAUDE_CODE_OAUTH_TOKEN` from an existing Claude subscription.
-- **Deployment**: out of scope for this feature. A later task adds a deploy workflow that a human
-  installs (P9).
-- **Alternative**: an Anthropic API key, billed per use (P11 approval needed).
+- **Deployment**: code deployment (zip) to App Service from a GitHub Actions workflow that a human
+  installs (P9). Containers on F1 are reported to fail warm-up after idle, so they are not used there.
+- **Alternative**: an Anthropic API key for the review, billed per use (P11 approval needed).
 
 ## R15: Libraries
 
@@ -148,3 +165,30 @@ sandbox. **Confirm them in the Google Cloud console before deploying.**
 | Logging, telemetry | Built-in structured logging, OpenTelemetry (export off by default) | Serilog |
 
 Package versions are pinned during implementation; NuGet is not reachable from the sandbox yet.
+
+## R16: Client download size and PWA
+
+- **Decision**: publish with Brotli pre-compression (on by default), the default `partial` trimming
+  plus `IsTrimmable` on our own libraries, and `icudt_no_CJK.dat` globalization data. Serve fingerprinted
+  files with long-lived `immutable` caching. Make the client a PWA whose service worker caches the app,
+  with an "update available" banner when a new version is deployed. A size budget test fails if the
+  compressed first download exceeds 3 MB.
+- **Rationale**: the 165 MB/day limit allows roughly 50 first downloads a day; returning visitors load
+  from the cache. `no_CJK` covers Czech and every other language that could be added without code
+  changes (P13); a custom ICU file would be smaller but would need regenerating for each new language.
+- **Not now**: an offline queue for logging drinks is a later feature. The PWA keeps it possible (P8).
+- **Sources**: [globalization](https://github.com/dotnet/AspNetCore.Docs/blob/main/aspnetcore/blazor/globalization-localization.md),
+  [compression](https://github.com/dotnet/AspNetCore.Docs/blob/main/aspnetcore/blazor/host-and-deploy/webassembly/index.md),
+  [trimming](https://github.com/dotnet/AspNetCore.Docs/blob/main/aspnetcore/blazor/host-and-deploy/configure-trimmer.md),
+  [PWA](https://github.com/dotnet/AspNetCore.Docs/blob/main/aspnetcore/blazor/progressive-web-app/index.md).
+
+## R17: Hosting independence
+
+- **Decision**: the application is a standard ASP.NET Core app with no hosting-platform SDKs or
+  platform-specific code. Platform differences live only in deployment configuration: the deploy
+  workflow, environment variables and portal settings. The same build runs locally, in the Dockerfile's
+  container and on App Service.
+- **Examples**: forwarded headers through `ASPNETCORE_FORWARDEDHEADERS_ENABLED`; settings through
+  environment variables; no reliance on a local disk.
+- **Enforcement**: an architecture test fails if a `src/` project references a cloud-platform SDK
+  package (names starting with `Azure.`, `Microsoft.Azure.`, `Google.Cloud.` or `AWSSDK.`).

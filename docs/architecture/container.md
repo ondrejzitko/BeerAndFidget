@@ -8,7 +8,7 @@ flowchart TB
     user(["<b>Visitor or user</b><br/>[Person]"])
 
     subgraph system["BeerAndFidget"]
-        client["<b>Web client</b><br/>[Container: Blazor WebAssembly]<br/>Runs in the browser, Czech UI,<br/>built on the shared Razor Class Library"]
+        client["<b>Web client</b><br/>[Container: Blazor WebAssembly PWA]<br/>Runs in the browser, cached by a service worker,<br/>Czech UI, built on the shared Razor Class Library"]
         api["<b>API</b><br/>[Container: ASP.NET Core, .NET 10]<br/>REST endpoints, business rules,<br/>serves the client's static files"]
         db[("<b>Database</b><br/>[Container: PostgreSQL]<br/>Accounts, sessions, photos,<br/>email outbox, encryption keys")]
     end
@@ -33,3 +33,4 @@ flowchart TB
 ```
 
 A future .NET MAUI app would be a second client of the same API, reusing the Razor Class Library.
+Where these containers run is shown in the [deployment diagram](deployment.md).

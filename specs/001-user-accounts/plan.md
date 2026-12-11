@@ -26,14 +26,15 @@ WebAssembly, FluentValidation, SkiaSharp, OpenTelemetry
 
 **Testing**: xUnit v3, bUnit, Testcontainers (PostgreSQL), ArchUnitNET
 
-**Target Platform**: Linux container; current desktop and mobile browsers
+**Target Platform**: any host for standard ASP.NET Core apps (production: Azure App Service F1 on Linux,
+code deployment); current desktop and mobile browsers, installable as a PWA
 
 **Project Type**: Web application, modular monolith
 
 **Performance Goals**: spec SC-001 to SC-003 while the host is awake; no load target for the first version
 
-**Constraints**: 0 EUR/month target; Cloud Run with 1 instance and 512 MiB, no processor time between
-requests; the host and database scale to zero
+**Constraints**: 0 EUR/month; hosting-independent code (research R17); F1 quotas of 60 CPU minutes
+a day and 165 MB outbound data a day; compressed first download of the client at most 3 MB
 
 **Scale/Scope**: up to about 100 users; 6 user stories, 65 functional requirements
 
@@ -47,7 +48,7 @@ Checked before research and again after design. "Open" items need a human decisi
 |-----------|--------|-----------------------|
 | P1 Technology stack | Pass | .NET 10, Blazor WebAssembly, PostgreSQL with EF Core, Razor Class Library |
 | P2 Modular monolith | Pass | One deployable unit; module rules in the component diagram, enforced by architecture tests |
-| P3 Design first | Pass | Diagrams approved, see below |
+| P3 Design first | **Open** | Diagrams changed for the new hosting; approval pending below |
 | P4 API contracts | Pass | [HTTP contract](contracts/http-api.md): versioned DTOs, FluentValidation, Problem Details, OpenAPI test |
 | P5 Testing | Pass, CI pending | Four test projects; a human adds the [CI draft](ci/ci.yml) |
 | P6 Requirements notation | Pass | The spec uses EARS and Given/When/Then |
@@ -55,12 +56,12 @@ Checked before research and again after design. "Open" items need a human decisi
 | P8 Extensibility | Pass | Checked against docs/roadmap.md, see below |
 | P9 Security | Pass | Identity only; sign-in required by default; workflows drafted, not installed |
 | P10 Observability | Pass | Structured logs, OpenTelemetry; no emails, passwords or links in logs |
-| P11 Cost | **Open** | Cloud Run egress to Europe may cost cents a month, see Infrastructure Costs |
+| P11 Cost | Pass | 0 EUR/month, no payment card on file, see Infrastructure Costs |
 | P12 Workflow | Pass, review pending | One task per PR; a human adds the [review draft](ci/claude-review.yml) |
 | P13 Localization | Pass | Czech resources; tests reject hardcoded texts |
 
 **Roadmap check (P8)**: nickname and email changes stay possible because everything refers to the
-internal ID. Mobile apps reuse the Razor Class Library and API. Drinks, games and activities become
+internal ID. The PWA keeps a later offline queue for logging drinks possible. Mobile apps reuse the Razor Class Library and API. Drinks, games and activities become
 separate modules. Nothing on the roadmap is blocked.
 
 ## Architecture Diagrams *(mandatory)*
@@ -68,8 +69,9 @@ separate modules. Nothing on the roadmap is blocked.
 | Diagram | File | Change in this feature |
 |---------|------|------------------------|
 | C4 context | [context.md](../../docs/architecture/context.md) | new |
-| C4 container | [container.md](../../docs/architecture/container.md) | new |
+| C4 container | [container.md](../../docs/architecture/container.md) | new; client is a PWA |
 | C4 component | [component.md](../../docs/architecture/component.md) | new |
+| C4 deployment | [deployment.md](../../docs/architecture/deployment.md) | new |
 | Sequence: email registration | [email-registration.md](../../docs/architecture/sequences/001-user-accounts-email-registration.md) | new |
 | Sequence: Google sign-in | [external-sign-in.md](../../docs/architecture/sequences/001-user-accounts-external-sign-in.md) | new |
 | Sequence: lockout and reset | [lockout-and-reset.md](../../docs/architecture/sequences/001-user-accounts-lockout-and-reset.md) | new |
@@ -79,14 +81,15 @@ separate modules. Nothing on the roadmap is blocked.
 
 *GATE: A human MUST approve the diagrams before `/speckit-tasks` or any implementation.*
 
-**Status**: APPROVED
+**Status**: PENDING
 
-**Approved by**: Ondřej Zítko
+**Approved by**: -
 
-**Approved on**: 2026-12-11
+**Approved on**: -
 
-The approval came with requested changes, applied in the same commit: Apple removed, and the
-verification link extended to 20 minutes with a spam-folder note.
+Reset after the change of hosting: the container diagram now shows the client as a PWA, and a
+deployment diagram was added. The earlier approval (Ondřej Zítko, 2026-12-11) covered the other
+diagrams, which are unchanged.
 
 <!--
   AI agents MUST leave the status PENDING. They may record APPROVED, with the approver and date, only
@@ -95,21 +98,20 @@ verification link extended to 20 minutes with a spam-folder note.
 
 ## Infrastructure Costs *(mandatory)*
 
-Expected total: **0 EUR/month, possibly a few cents for Cloud Run egress**. No service has been signed
-up for. Confirm every limit with the provider first (see [research R13](research.md)).
+Expected total: **0 EUR/month**. No payment card is on file anywhere, so nothing can be charged by
+surprise. Confirm the limits with each provider first (see [research R13](research.md)).
 
 | Choice | Purpose | Expected monthly cost | Cheaper alternative considered | Why not the alternative | Human approval |
 |--------|---------|-----------------------|--------------------------------|-------------------------|----------------|
-| Google Cloud Run, request-based, `europe-west1` | API and client | 0 EUR within the free allowance | None below 0 EUR. Also free: Render | Waking takes about a minute | Chosen by Ondřej Zítko, 2026-12-11 |
-| Cloud Run egress to Europe | Delivering the app | About 0.12 USD per GB, likely cents | None below that. Also free: hosting in the US | Higher latency for Czech users | **PENDING** |
-| Artifact Registry | Container images | 0 EUR (under 0.5 GB) | None below 0 EUR. Also free: GitHub Container Registry | Pulls from outside Google may cost egress | Not needed: free |
+| Azure App Service F1, Linux, West Europe, Azure for Students | API and client | 0 EUR; does not use the student credit | None below 0 EUR. Also free: Render | Slow wake-up | Chosen by Ondřej Zítko, 2026-12-11 |
+| cron-job.org | Keep-alive ping | 0 EUR | None below 0 EUR. Also free: UptimeRobot | Either works | Chosen by Ondřej Zítko, 2026-12-11 |
 | Neon, free, Frankfurt | PostgreSQL | 0 EUR | None below 0 EUR. Also free: Supabase | Pauses inactive projects | Not needed: free |
 | Brevo, free, no own domain | Email | 0 EUR | None below 0 EUR. Also free: Resend | Needs a paid domain | Chosen by Ondřej Zítko, 2026-12-11 |
-| GitHub Actions | CI | 0 EUR (public repository) | None below 0 EUR. Also free: tests run by hand | Does not enforce P5 | Not needed: free |
+| GitHub Actions | CI and deployment | 0 EUR (public repository) | None below 0 EUR. Also free: manual deployment | Error-prone | Not needed: free |
 | Claude PR review | Review (P12) | 0 EUR extra with an existing Claude subscription | None below 0 EUR. Costlier: API key | Billed per use | Not needed if a subscription exists |
 
-**Cost protection**: Cloud Run needs a billing account with a payment card. Set a budget alert at
-1 EUR and limit the service to 1 instance. An alert does not stop spending.
+**Yearly action**: Azure for Students does not renew automatically. Renew it each year, or the app is
+decommissioned.
 
 ## Project Structure
 
@@ -128,13 +130,16 @@ specs/001-user-accounts/
 ├── ci/                  # Workflow drafts for a human to install
 │   ├── ci.yml
 │   └── claude-review.yml
-└── tasks.md             # Created by /speckit-tasks after diagram approval
+└── tasks.md
 
-docs/architecture/
-├── context.md
-├── container.md
-├── component.md
-└── sequences/
+docs/
+├── deployment.md        # Azure setup steps (written in the Polish phase)
+└── architecture/
+    ├── context.md
+    ├── container.md
+    ├── component.md
+    ├── deployment.md
+    └── sequences/
 ```
 
 ### Source Code (repository root)
@@ -144,7 +149,7 @@ BeerAndFidget.slnx
 global.json                  # Pins the .NET SDK
 Directory.Build.props        # Shared settings, warnings as errors
 Directory.Packages.props     # All package versions in one place
-Dockerfile
+Dockerfile                   # Local and portable runs; production uses code deployment
 compose.yaml                 # Local PostgreSQL and test mailbox
 
 src/
@@ -181,6 +186,7 @@ checked by architecture tests; separate projects per layer would be too much for
 5. Every endpoint requires sign-in or is explicitly public (P9).
 6. Every client endpoint appears in OpenAPI (P4).
 7. No hardcoded user-facing texts; all languages have the same keys (P13).
+8. No cloud-platform SDK packages in `src/` (research R17).
 
 Rules 5 and 6 run in the integration test project because they need the running API.
 
@@ -190,7 +196,9 @@ Rules 5 and 6 run in the integration test project because they need the running 
 - **CI timing**: add `ci.yml` right after the skeleton is merged. Earlier, there is nothing to build
   and every PR would fail. Then make `build-and-test` a required check on `main`.
 - **Review timing**: `claude-review.yml` can be added now.
-- **Sandbox**: implementation needs the .NET SDK and access to NuGet, which are not available yet.
+- **Hosting**: production is Azure App Service F1 with code deployment. A human sets up the deploy
+  workflow and the keep-alive after `docs/deployment.md` is written.
+- **Sandbox**: implementation needs the .NET SDK; Microsoft's download domains will be requested then.
 
 ## Complexity Tracking
 
