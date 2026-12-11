@@ -45,4 +45,9 @@ PostgreSQL.
 | 11 | With Google configured: sign in using the email of a password account | Same account opens | 2 |
 | 12 | As a second user who is not a friend, open the first user's profile | Nickname and photo shown; real name and email not shown | 6 |
 
+| 13 | Set `Turnstile__SiteKey=2x00000000000000000000AB` and `Turnstile__SecretKey=2x0000000000000000000000000000000AA` (Cloudflare's always-fail test keys), then register | Refused; no email in Mailpit | 1 |
+| 14 | With the always-pass test keys, enter a wrong password 3 times | The human-verification widget appears before the 4th attempt | 1 |
+| 15 | Send 21 sign-in requests within a minute from one machine | The 21st gets 429 with `Retry-After` | 1 |
+| 16 | On the check-email screen, choose "Resend link" twice within a minute | The second is refused with the time to wait | 1 |
+
 Time-dependent rules (14 days, 7 days, long locks) are covered by automated tests with a fake clock.

@@ -18,6 +18,7 @@ One row is either an account (`EmailConfirmed = true`) or an unverified registra
 | `AgeConfirmedAt` | timestamp | Required (FR-011). No date of birth (FR-057) |
 | `Nickname` | text, null | 3 to 20 Unicode code points after NFC, whitelist (FR-020, FR-061). Set once (FR-024) |
 | `RealName` | text, null | Up to 100 characters. Visible to self and friends (FR-064) |
+| `ResendTimes` | timestamp[] | Times of verification-link resends in the last 24 hours, at most 5 (FR-075). Unverified rows only |
 | `CreatedAt` | timestamp | Unverified rows are deleted after 7 days (FR-008). At most 5 unverified rows per email; the oldest is discarded first (FR-068) |
 
 **Indexes**: unique `NormalizedEmail` where `EmailConfirmed`; unique `Nickname` (collation `C`) where not null.
@@ -88,4 +89,6 @@ Managed by ASP.NET Core. Holds the keys that encrypt cookies, sessions and links
 | `PasswordLockoutPolicy` | Series of 5 and escalation |
 | `PasswordRules` | 10 to 128 characters (FR-002, FR-067) |
 | `SessionPolicy` | 14 days from the last activity |
+| `ResendPolicy` | Verification-link resends: at least 1 minute apart, at most 5 in 24 hours (FR-075) |
+| `SignInThrottlePolicy` | Per network address: at most 20 password sign-in attempts a minute (FR-069); human-verification check required while 3 or more failed in the last 15 minutes (FR-072). Held in memory only (single instance), never stored or logged; resets on restart |
 | `ProfileVisibility` | Nickname and photo: signed-in users. Real name: self and friends. Every new item must declare its visibility (FR-065) |

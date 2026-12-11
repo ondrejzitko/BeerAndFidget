@@ -144,7 +144,7 @@ the provider's site before signing up.**
 
 Password hashing is the most expensive operation: Identity uses PBKDF2 with HMAC-SHA512 and 100,000
 iterations. On a shared, 32-bit F1 core one hash is estimated at **0.1 CPU seconds**; this is an
-estimate to be measured after the first deployment (task T073), and the cap is a setting, so it can be
+estimate to be measured after the first deployment (task T080), and the cap is a setting, so it can be
 adjusted without code changes.
 
 | Quota | Budget | Share given to hashing | Hashes allowed | Per minute |
@@ -213,8 +213,67 @@ Package versions are pinned during implementation; NuGet is not reachable from t
   platform-specific code. Platform differences live only in deployment configuration: the deploy
   workflow, environment variables and portal settings. The same build runs locally, in the Dockerfile's
   container and on App Service.
-- **Examples**: forwarded headers through `ASPNETCORE_FORWARDEDHEADERS_ENABLED`; settings, including the
-  public base address `App:PublicBaseUrl`, through environment variables; no hostname in code; no
-  reliance on a local disk.
+- **Examples**: trusted proxies for forwarded headers through the `ForwardedHeaders` settings (R18);
+  settings, including the public base address `App:PublicBaseUrl`, through environment variables; no
+  hostname in code; no reliance on a local disk. Cloudflare Turnstile is called over plain HTTPS, with
+  no vendor SDK.
 - **Enforcement**: an architecture test fails if a `src/` project references a cloud-platform SDK
   package (names starting with `Azure.`, `Microsoft.Azure.`, `Google.Cloud.` or `AWSSDK.`).
+
+## R18: Abuse protection in layers
+
+| Layer | Protects | Rule |
+|-------|----------|------|
+| 1. Per-IP sign-in limit | Accounts and CPU, against one source | 20 password sign-in attempts per minute per IP (FR-069). High enough for friends sharing one pub Wi-Fi address |
+| 2. Cloudflare Turnstile | Brevo's 300 emails a day; accounts | Always on registration, "Resend link" and reset requests (FR-071); on sign-in while an IP has 3 or more failures in 15 minutes (FR-072) |
+| 2b. Resend limit | Brevo's quota | 1 resend a minute and 5 in 24 hours per registration (FR-075), stored on the registration so restarts do not reset it |
+| 3. Lockout per email | One account | Progressive lockout (FR-014) |
+| 4. Global password-check cap | Daily CPU quota, against distributed attacks | 10 password checks per minute for everyone (FR-066, R13) |
+
+Order of checks on POST `/sessions`: per-IP limit, Turnstile if required, lock, global cap, password.
+Cheap checks come first, so refused requests cost no hashing and no database access where possible.
+
+**Client IP behind App Service (FR-070)**
+
+- App Service terminates TLS at its front end and adds `X-Forwarded-For` and `X-Forwarded-Proto`
+  ([Microsoft](https://github.com/MicrosoftDocs/azure-docs/blob/main/articles/app-service/configure-language-dotnetcore.md)).
+- `ASPNETCORE_FORWARDEDHEADERS_ENABLED` is **not** used: it accepts forwarded headers from any peer
+  ([ASP.NET Core docs](https://github.com/dotnet/AspNetCore.Docs/blob/main/aspnetcore/host-and-deploy/proxy-load-balancer.md)).
+- **Decision**: the forwarded headers middleware reads `ForwardedHeaders:KnownProxies` and
+  `ForwardedHeaders:KnownNetworks` from configuration, with `ForwardLimit = 1`, so only the rightmost
+  `X-Forwarded-For` entry (the one the platform adds) is used. Entries a client adds further left are
+  ignored, and requests from untrusted peers keep their own address. Locally and in the container
+  the lists are empty, so forwarded headers are ignored.
+- **Production values**: App Service has no fixed proxy address. Microsoft's App Service guide
+  uses the private ranges `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`; this is safe because
+  the app is reachable only through the front end. After the first deployment, the real peer
+  address is checked once and the setting narrowed if it is stable (task T080).
+
+**Cloudflare Turnstile**
+
+- **Plan**: Free: unlimited challenges, up to 20 widgets, 10 hostnames per widget
+  ([plans](https://github.com/cloudflare/cloudflare-docs/blob/production/src/content/docs/turnstile/plans.mdx)). Czech is supported (`cs`).
+- **Server-side check**: POST to `https://challenges.cloudflare.com/turnstile/v0/siteverify` with the
+  secret key and the client IP; tokens are single-use and expire after 5 minutes. The app also
+  checks that the returned `hostname` matches `App:PublicBaseUrl` and `action` matches the form.
+- **Keys**: the site key is public and served by GET `/sign-in-options` (part of the Turnstile task, so it
+  exists before Google sign-in); the secret key is the
+  `Turnstile:SecretKey` setting, required in production and validated at start-up. Neither is in
+  code. Development uses Cloudflare's test keys.
+- **Unavailable service**: fail closed (FR-074), confirmed by Ondřej Zítko on 2026-12-11. Failing open
+  would let bots through exactly when verification is down. Timeout 5 seconds.
+- **Browser**: Content Security Policy allows `https://challenges.cloudflare.com` in `script-src` and
+  `frame-src` ([CSP](https://github.com/cloudflare/cloudflare-docs/blob/production/src/content/docs/turnstile/reference/content-security-policy.mdx)). The widget language follows the UI
+  culture, so a new language needs no code change (P13). The script loads from Cloudflare, so it
+  does not count against F1's outbound data.
+- **Tests**: Cloudflare's official test keys ([testing](https://github.com/cloudflare/cloudflare-docs/blob/production/src/content/docs/turnstile/troubleshooting/testing.mdx)): site keys
+  `1x00000000000000000000AA` (always passes) and `2x00000000000000000000AB` (always fails); secret keys
+  `1x0000000000000000000000000000000AA` (passes), `2x0000000000000000000000000000000AA` (fails) and
+  `3x0000000000000000000000000000000AA` (token already spent); dummy token `XXXX.DUMMY.TOKEN.XXXX`.
+  Tests make no network calls: a fake HTTP handler stands in for siteverify and returns the
+  responses Cloudflare documents for each test secret key, and it fails any other outgoing request.
+  The production code path is unchanged.
+- **Privacy**: Turnstile processes visitor IP and browser signals under Cloudflare's
+  [Turnstile privacy addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
+- **Alternatives**: hCaptcha (free, harder puzzles for users); Google reCAPTCHA (free tier with a
+  monthly limit, more data to Google).

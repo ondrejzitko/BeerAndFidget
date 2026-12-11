@@ -24,6 +24,7 @@ flowchart TB
     google["<b>Google</b><br/>OAuth client"]
     cron["<b>cron-job.org</b><br/>Keep-alive"]
     gha["<b>GitHub Actions</b><br/>Build, test, deploy"]
+    cf["<b>Cloudflare Turnstile</b> Free<br/>Human-verification check"]
 
     browser -->|"HTTPS, same origin"| app
     app -->|"TLS, EF Core"| db
@@ -31,11 +32,13 @@ flowchart TB
     app -->|"OAuth 2.0, OIDC"| google
     cron -->|"GET /health every 5 min,<br/>no database access"| app
     gha -->|"Zip deployment"| app
+    browser -->|"Widget"| cf
+    app -->|"siteverify"| cf
 
     classDef node fill:#438dd5,color:#fff,stroke:#2e6295
     classDef external fill:#6b6b6b,color:#fff,stroke:#4a4a4a
     class browser,app,db node
-    class brevo,google,cron,gha external
+    class brevo,google,cron,gha,cf external
     style device fill:none,stroke:#888
     style azure fill:none,stroke:#888
     style plan fill:none,stroke:#888,stroke-dasharray:5 5
@@ -48,7 +51,8 @@ flowchart TB
 |---------|-------|-----|
 | HTTPS Only | On | No plain HTTP |
 | Always On | Not available on F1 | Replaced by the keep-alive ping |
-| `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true` | Correct scheme and client IP behind the platform proxy |
+| `ForwardedHeaders__KnownNetworks__0..2` | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` (narrowed after the first deployment) | Trust forwarded headers only from the platform front end (FR-070). `ASPNETCORE_FORWARDEDHEADERS_ENABLED` is not used: it trusts any peer |
+| `Turnstile__SiteKey`, `Turnstile__SecretKey` | Keys of a Turnstile widget limited to the app's hostname | The secret key only here, never in code |
 | Other settings and secrets | App settings (environment variables) | No platform SDK in the code |
 
 ## Local and portable run

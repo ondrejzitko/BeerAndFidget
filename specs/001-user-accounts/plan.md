@@ -12,7 +12,8 @@ skeleton: a modular monolith with one module (Accounts), a Blazor WebAssembly cl
 Razor Class Library, four test projects, and localization.
 
 ASP.NET Core Identity handles passwords, links and external logins. The project adds only what
-Identity lacks: exact 14-day sessions, progressive lockout and nickname rules. Reasons and
+Identity lacks: exact 14-day sessions, progressive lockout, nickname rules and layered abuse protection
+(per-IP limits, Cloudflare Turnstile, global password-check cap). Reasons and
 alternatives are in [research.md](research.md).
 
 ## Technical Context
@@ -20,7 +21,7 @@ alternatives are in [research.md](research.md).
 **Language/Version**: C# on .NET 10 (LTS)
 
 **Primary Dependencies**: ASP.NET Core minimal APIs, ASP.NET Core Identity, EF Core, Blazor
-WebAssembly, FluentValidation, SkiaSharp, OpenTelemetry
+WebAssembly, FluentValidation, SkiaSharp, OpenTelemetry; Cloudflare Turnstile over HTTPS (no SDK)
 
 **Storage**: PostgreSQL, including photos, sessions and encryption keys
 
@@ -36,7 +37,7 @@ code deployment); current desktop and mobile browsers, installable as a PWA
 **Constraints**: 0 EUR/month; hosting-independent code (research R17); F1 quotas of 60 CPU minutes
 a day and 165 MB outbound data a day; compressed first download of the client at most 3 MB
 
-**Scale/Scope**: up to about 100 users; 6 user stories, 67 functional requirements
+**Scale/Scope**: up to about 100 users; 6 user stories, 74 functional requirements
 
 ## Constitution Check
 
@@ -54,7 +55,7 @@ Checked before research and again after design. "Open" items need a human decisi
 | P6 Requirements notation | Pass | The spec uses EARS and Given/When/Then |
 | P7 Domain rules | Pass | Rules in the domain layer; UTC only; fake clock and daylight saving tests |
 | P8 Extensibility | Pass | Checked against docs/roadmap.md, see below |
-| P9 Security | Pass | Identity only; sign-in required by default; workflows installed only by a human |
+| P9 Security | Pass | Identity only; sign-in required by default; layered abuse protection ([research R18](research.md)); secrets only in configuration; workflows installed only by a human |
 | P10 Observability | Pass | Structured logs, OpenTelemetry; no emails, passwords or links in logs |
 | P11 Cost | Pass | 0 EUR/month, no payment card on file, see Infrastructure Costs |
 | P12 Workflow | Pass | One task per PR; the [review workflow](ci/claude-review.yml) is installed on `main` (PR #13) |
@@ -68,13 +69,13 @@ separate modules. Nothing on the roadmap is blocked.
 
 | Diagram | File | Change in this feature |
 |---------|------|------------------------|
-| C4 context | [context.md](../../docs/architecture/context.md) | new |
-| C4 container | [container.md](../../docs/architecture/container.md) | new; client is a PWA |
+| C4 context | [context.md](../../docs/architecture/context.md) | new; Cloudflare Turnstile added |
+| C4 container | [container.md](../../docs/architecture/container.md) | new; client is a PWA; Cloudflare Turnstile added |
 | C4 component | [component.md](../../docs/architecture/component.md) | new |
-| C4 deployment | [deployment.md](../../docs/architecture/deployment.md) | new |
-| Sequence: email registration | [email-registration.md](../../docs/architecture/sequences/001-user-accounts-email-registration.md) | new |
+| C4 deployment | [deployment.md](../../docs/architecture/deployment.md) | new; Cloudflare Turnstile and trusted-proxy settings added |
+| Sequence: email registration | [email-registration.md](../../docs/architecture/sequences/001-user-accounts-email-registration.md) | new; Turnstile check added |
 | Sequence: Google sign-in | [external-sign-in.md](../../docs/architecture/sequences/001-user-accounts-external-sign-in.md) | new |
-| Sequence: lockout and reset | [lockout-and-reset.md](../../docs/architecture/sequences/001-user-accounts-lockout-and-reset.md) | new |
+| Sequence: lockout and reset | [lockout-and-reset.md](../../docs/architecture/sequences/001-user-accounts-lockout-and-reset.md) | new; per-IP limit and Turnstile added |
 | Sequence: account deletion | [account-deletion.md](../../docs/architecture/sequences/001-user-accounts-account-deletion.md) | new |
 
 ### Diagram Approval Gate
@@ -87,7 +88,9 @@ separate modules. Nothing on the roadmap is blocked.
 
 **Approved on**: 2026-12-11
 
-Approved again after the change of hosting (PWA client, new deployment diagram).
+Approved again after adding layered abuse protection (Cloudflare Turnstile, trusted-proxy settings,
+and the check and resend limit in the sequences). The approval came with the decision to protect
+"Resend link" the same way, applied in the same commit.
 
 <!--
   AI agents MUST leave the status PENDING. They may record APPROVED, with the approver and date, only
@@ -105,11 +108,29 @@ surprise. Confirm the limits with each provider first (see [research R13](resear
 | cron-job.org | Keep-alive ping | 0 EUR | None below 0 EUR. Also free: UptimeRobot | Either works | Chosen by Ondřej Zítko, 2026-12-11 |
 | Neon, free, Frankfurt | PostgreSQL | 0 EUR | None below 0 EUR. Also free: Supabase | Pauses inactive projects | Not needed: free |
 | Brevo, free, no own domain | Email | 0 EUR | None below 0 EUR. Also free: Resend | Needs a paid domain | Chosen by Ondřej Zítko, 2026-12-11 |
+| Cloudflare Turnstile, Free | Human-verification check (FR-071, FR-072) | 0 EUR; unlimited challenges, up to 20 widgets | None below 0 EUR. Also free: hCaptcha | Harder puzzles for users | Chosen by Ondřej Zítko, 2026-12-11 |
 | GitHub Actions | CI and deployment | 0 EUR (public repository) | None below 0 EUR. Also free: manual deployment | Error-prone | Not needed: free |
 | Claude PR review | Review (P12) | 0 EUR extra with an existing Claude subscription | None below 0 EUR. Costlier: API key | Billed per use | Not needed if a subscription exists |
 
 **Yearly action**: Azure for Students does not renew automatically. Renew it each year, or the app is
 decommissioned.
+
+## Privacy Notes
+
+Services that process personal data for this feature:
+
+| Service | Data | When |
+|---------|------|------|
+| Azure App Service | Requests, including IP addresses, in platform logs | Every request |
+| Neon | All stored account data | Always |
+| Brevo | Email address and email content | Verification, reset and notice emails |
+| Google | Identity confirmation | Only for users who choose Google |
+| Cloudflare Turnstile | Visitor IP address and browser signals ([privacy addendum](https://www.cloudflare.com/turnstile-privacy-policy/)) | Registration, reset requests, and sign-in after repeated failures |
+
+The app keeps client IP addresses in memory for at most 15 minutes for the limits and never stores or
+logs them. A user-facing privacy notice listing these services and why they are used is not part of
+this feature, but it is required before inviting the first users (docs/roadmap.md, launch
+prerequisites).
 
 ## Project Structure
 
@@ -191,7 +212,7 @@ Rules 5 and 6 run in the integration test project because they need the running 
 ## Delivery Notes
 
 - **Order**: skeleton first, then user stories by priority. Each task is one PR.
-- **CI timing**: install `ci.yml` after Phase 2 (task T025), when the skeleton and its tests exist.
+- **CI timing**: install `ci.yml` after Phase 2 (task T031), when the skeleton and its tests exist.
   Earlier, there is little to build and test. Then make `build-and-test` a required check on `main`.
 - **Review**: `claude-review.yml` is installed on `main` (PR #13), identical to the draft.
 - **Hosting**: production is Azure App Service F1 with code deployment. A human sets up the deploy

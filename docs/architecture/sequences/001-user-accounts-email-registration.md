@@ -1,6 +1,6 @@
 # Sequence: Email Registration with Verification
 
-Covers FR-001 to FR-008, FR-011, FR-018 to FR-022, FR-054 to FR-056. Paths are under `/api/v1`.
+Covers FR-001 to FR-008, FR-011, FR-018 to FR-022, FR-054 to FR-056, FR-071, FR-073 to FR-075. Paths are under `/api/v1`.
 
 ```mermaid
 sequenceDiagram
@@ -10,9 +10,16 @@ sequenceDiagram
     participant A as Accounts module
     participant D as Database
     participant E as Email service
+    participant T as Cloudflare Turnstile
 
     V->>C: Email, password, 18+ checkbox
-    C->>A: POST /registrations
+    V->>T: Passes the check in the widget
+    T-->>C: Token
+    C->>A: POST /registrations with the token
+    A->>T: Verify the token (siteverify)
+    alt Token missing, rejected or Turnstile unreachable
+        A-->>C: 400 captcha_required or captcha_failed, or 503 captcha_unavailable. No email
+    end
     A->>A: Validate password length and age confirmation
     alt Invalid input
         A-->>C: 400 with reasons in Czech
@@ -29,10 +36,16 @@ sequenceDiagram
     E-->>V: Verification link, valid for 20 minutes
 
     opt Email lost or link expired
-        V->>C: Resend link
-        C->>A: POST /registrations/{id}/resend
-        A->>E: Send a new link
-        A-->>C: 202
+        V->>C: Resend link, passes the check
+        C->>A: POST /registrations/{id}/resend with the token
+        A->>T: Verify the token (siteverify)
+        alt Token rejected, Turnstile unreachable, or resent under 1 minute ago or 5 times in 24 hours
+            A-->>C: 400 captcha_*, 503, or 429 resend_rate_limited with Retry-After
+        else Allowed
+            A->>D: Record the resend time
+            A->>E: Send a new link
+            A-->>C: 202
+        end
         E-->>V: New verification link
     end
 

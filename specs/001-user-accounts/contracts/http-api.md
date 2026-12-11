@@ -10,6 +10,10 @@ Request and response DTOs live in `BeerAndFidget.Accounts.Contracts`, namespace 
 - **CSRF**: every POST, PUT and DELETE needs the antiforgery header.
 - **Errors**: RFC 9457 Problem Details with a stable `code` and a localized message. Validation errors
   list fields in `errors`.
+- **Client IP**: taken from `X-Forwarded-For` only when sent by a trusted proxy (FR-070).
+- **Human verification**: requests that need it carry `turnstileToken`. Errors: 400
+  `captcha_required` (missing), 400 `captcha_failed` (rejected), 503 `captcha_unavailable` (service
+  unreachable, FR-074).
 - **Access levels**: *Public*: anyone. *Signed in*: any session, even without a nickname (FR-018).
   *Full*: signed in with a nickname; otherwise 403 `nickname_required`.
 
@@ -18,16 +22,16 @@ Request and response DTOs live in `BeerAndFidget.Accounts.Contracts`, namespace 
 | Method and path | Access | Request | Success | Errors |
 |-----------------|--------|---------|---------|--------|
 | GET `/antiforgery` | Public | - | 200 token | - |
-| GET `/sign-in-options` | Public | - | 200 whether Google is enabled | - |
-| POST `/registrations` | Public | email, password, ageConfirmed | 202 registrationId, same for any email, after the email is sent | 400 |
-| POST `/registrations/{id}/resend` | Public | - | 202 for any ID | 429 |
+| GET `/sign-in-options` | Public | - | 200 whether Google is enabled, Turnstile site key | - |
+| POST `/registrations` | Public | email, password, ageConfirmed, turnstileToken | 202 registrationId, same for any email, after the email is sent | 400, `captcha_*` |
+| POST `/registrations/{id}/resend` | Public | turnstileToken | 202 for any ID | 429 `resend_rate_limited` + `Retry-After` (FR-075), `captcha_*` |
 | POST `/email-verifications` | Public | userId, token | 204 | 400 `link_invalid` |
-| POST `/sessions` | Public | email, password | 204 + cookie | 401 `invalid_credentials`, 403 `email_not_verified` (with registrationId), 423 `password_locked` + `Retry-After` |
+| POST `/sessions` | Public | email, password, turnstileToken when required | 204 + cookie | 401 `invalid_credentials`, 403 `email_not_verified` (with registrationId), 423 `password_locked` + `Retry-After`, 429 `sign_in_rate_limited` + `Retry-After`, `captcha_*` |
 | GET `/external/google/start` | Public | - | redirect | 404 if not enabled |
 | GET `/external/callback` | Public | from the provider | redirect into the client | redirect with error code |
 | GET `/external/pending` | Public, external cookie | - | 200 provider, email | 404 |
 | POST `/external/complete` | Public, external cookie | ageConfirmed | 204 + cookie | 400, 404 |
-| POST `/password-resets` | Public | email | 202 for any email, after a fixed minimum time | 429 |
+| POST `/password-resets` | Public | email, turnstileToken | 202 for any email, after a fixed minimum time | 429, `captcha_*` |
 | POST `/password-resets/complete` | Public | userId, token, newPassword | 204 | 400 `link_invalid` or validation |
 | GET `/me` | Signed in | - | 200 own account | 401 |
 | PUT `/me/nickname` | Signed in | nickname | 204 | 400, 409 `nickname_taken`, 409 `nickname_already_set` |

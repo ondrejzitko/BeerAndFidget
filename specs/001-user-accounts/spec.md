@@ -65,6 +65,19 @@ nickname and reach the app.
     lasts 5 minutes, then 15 minutes, then 1 hour for that and every further series.
 16. **Given** an account with a password lock, **When** its owner continues with Google,
     **Then** they are signed in normally.
+17. **Given** a visitor on the registration form, **When** they submit it without passing the
+    human-verification check, **Then** registration is refused, no account is created and no email
+    is sent.
+18. **Given** 3 failed password sign-in attempts from one network address within 15 minutes, **When**
+    anyone at that address tries to sign in again, **Then** they must first pass the
+    human-verification check.
+19. **Given** 20 password sign-in attempts from one network address within a minute, **When** a 21st
+    arrives, **Then** it is refused with a message saying how long to wait.
+20. **Given** a request whose forwarding information claims a different network address, **When** it
+    is sent by the client itself, **Then** the limits still apply to the client's real address.
+21. **Given** a verification link resent less than a minute ago, **When** the user chooses "Resend
+    link" again, **Then** it is refused with the time to wait; after 5 resends within 24 hours, further
+    resends are refused until the oldest of them is 24 hours old.
 
 ---
 
@@ -118,6 +131,8 @@ password works and the old one does not.
    laptop, **Then** the laptop stays signed in and the phone is signed out.
 5. **Given** an account with a password lock, **When** the owner completes a password reset, **Then**
    they can sign in with the new password immediately.
+6. **Given** someone on the "Forgotten password" form, **When** they submit it without passing the
+   human-verification check, **Then** the request is refused and no email is sent.
 
 ---
 
@@ -221,6 +236,12 @@ A user adds, changes or removes their real name and profile photo.
 - **Account abandoned at the nickname step**: the user returns to that step at the next sign-in, and
   can also delete the account there.
 - **Uploaded file is not an image, or is damaged**: refused; the current photo stays.
+- **Friends on the same pub Wi-Fi share one network address**: they share the per-address limits, so
+  after 3 failed attempts among them everyone there sees the human-verification check.
+- **The human-verification service is unavailable**: registration, password reset requests and
+  sign-ins that need the check are refused with "try again later"; other sign-ins still work.
+- **JavaScript or the verification widget is blocked in the browser**: actions that need the check
+  cannot be completed; the message says so.
 
 ## Requirements *(mandatory)*
 
@@ -285,7 +306,35 @@ of numerical order. "The system" means BeerAndFidget.
   minute ends, with a "try again later" message and the time to wait. Password checks are sign-in,
   registration, password reset completion and password change. This is an accepted exception to
   FR-001, FR-012, FR-041 and FR-043: it protects the free host's daily processor quota, without which
-  the app would stop for everyone until midnight UTC.
+  the app would stop for everyone until midnight UTC. It is the last-resort safeguard against
+  distributed attacks, after FR-069 and FR-072.
+
+#### Abuse protection
+
+Limits below are defaults; each is a setting. "Network address" means the client's IP address.
+
+- **FR-069**: If 20 password sign-in attempts have arrived from one network address within the
+  current minute, then the system MUST refuse further password sign-in attempts from that address
+  until the minute ends, with a localized message and the time to wait. Attempts refused this way
+  MUST NOT count as failed attempts for the email (FR-014).
+- **FR-070**: The system MUST take the client's network address from forwarding information only when
+  a trusted proxy of the hosting platform added it; forwarding information supplied by the client
+  MUST NOT change the address used for limits.
+- **FR-071**: The system MUST require a passed human-verification check for every registration, every
+  request to resend a verification link and every password reset request, and MUST NOT create a
+  registration or send an email without one.
+- **FR-075**: If a verification link was resent for a registration less than 1 minute ago, or 5 times
+  within the last 24 hours, then the system MUST refuse to resend it, with a localized message and the
+  time to wait.
+- **FR-072**: While 3 or more password sign-in attempts from one network address have failed within
+  the last 15 minutes, the system MUST require a passed human-verification check for every password
+  sign-in attempt from that address.
+- **FR-073**: The system MUST verify every human-verification result on the server, accept it only
+  once and only for this app and the form it was issued for. If the result is missing or fails, then
+  the system MUST refuse the action with a localized message that does not depend on whether the
+  email has an account (FR-007).
+- **FR-074**: If the human-verification service cannot be reached, then the system MUST refuse the
+  action that needs the check, with a localized "try again later" message.
 - **FR-015**: The system MUST offer sign-in with Google; it is the only supported external provider
   (constitution P9).
 - **FR-016**: If sign-in with Google fails or is cancelled, then the system MUST return the
@@ -430,11 +479,16 @@ of numerical order. "The system" means BeerAndFidget.
 - **Deletion scope**: friendships, limits, vault, drink history and shared records do not exist yet.
   Each feature that adds them must also cover deletion under FR-049 to FR-052.
 - **Backups**: deleted data may remain in backups for up to 30 days; it is not restored to use.
+- **Human-verification check**: provided by Cloudflare Turnstile, which processes visitor data (IP
+  address and browser signals) to tell people from bots, on the forms where the check appears. It
+  receives no account or drinking data.
+- **Network addresses**: used only in memory for the limits above, for at most 15 minutes; they are
+  not stored or logged by the app.
 
 ### Dependencies
 
-- An email delivery service and an app registration with Google. Any recurring cost needs human
-  approval first (constitution P11).
+- An email delivery service, an app registration with Google and a human-verification service
+  (Cloudflare Turnstile, free). Any recurring cost needs human approval first (constitution P11).
 - Diagrams approved by a human are required before implementation (constitution P3).
 
 ### Out of Scope

@@ -1,6 +1,6 @@
 # Sequence: Progressive Lockout and Password Reset
 
-Covers FR-007, FR-013, FR-014, FR-042 to FR-044, FR-058 to FR-060. Paths are under `/api/v1`.
+Covers FR-007, FR-013, FR-014, FR-042 to FR-044, FR-058 to FR-060, FR-066, FR-069 to FR-074. Paths are under `/api/v1`.
 
 ```mermaid
 sequenceDiagram
@@ -10,9 +10,16 @@ sequenceDiagram
     participant A as Accounts module
     participant D as Database
     participant E as Email service
+    participant T as Cloudflare Turnstile
 
     U->>C: Email and password
     C->>A: POST /sessions
+    A->>A: Client IP from the trusted proxy only
+    alt 20 attempts from this IP in the current minute
+        A-->>C: 429 sign_in_rate_limited with Retry-After
+    else 3 or more failures from this IP in the last 15 minutes and no valid token
+        A-->>C: 400 captcha_required. The client shows the widget, the user retries with a token
+    end
     A->>D: Read the attempt counter for this email, with a row lock
     alt Password sign-in is locked
         A-->>C: 423 with remaining time, password not checked, attempt not counted
@@ -24,13 +31,17 @@ sequenceDiagram
         opt 5th failure of the series
             A->>D: Lock for 1 min, next time 5 min, 15 min, then 1 hour. Counter back to 0
         end
-        A-->>C: 401, or 423 if this attempt caused the lock
+        A-->>C: 401, or 423 if this attempt caused the lock. Failure counted for the IP too
     end
 
     Note over U,A: Google sign-in ignores the lock. A successful one also resets it.
 
-    U->>C: Forgotten password, enters email
-    C->>A: POST /password-resets
+    U->>C: Forgotten password, enters email, passes the check
+    C->>A: POST /password-resets with the token
+    A->>T: Verify the token (siteverify)
+    alt Token missing, rejected or Turnstile unreachable
+        A-->>C: 400 captcha_*, or 503. No email
+    end
     opt Email has an account
         A->>D: Invalidate earlier reset links, queue email
         A->>E: Send the email
