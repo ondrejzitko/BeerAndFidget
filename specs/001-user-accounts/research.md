@@ -144,7 +144,7 @@ the provider's site before signing up.**
 
 Password hashing is the most expensive operation: Identity uses PBKDF2 with HMAC-SHA512 and 100,000
 iterations. On a shared, 32-bit F1 core one hash is estimated at **0.1 CPU seconds**; this is an
-estimate to be measured after the first deployment (task T080), and the cap is a setting, so it can be
+estimate to be measured after the first deployment (task T081), and the cap is a setting, so it can be
 adjusted without code changes.
 
 | Quota | Budget | Share given to hashing | Hashes allowed | Per minute |
@@ -247,7 +247,7 @@ Cheap checks come first, so refused requests cost no hashing and no database acc
 - **Production values**: App Service has no fixed proxy address. Microsoft's App Service guide
   uses the private ranges `10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`; this is safe because
   the app is reachable only through the front end. After the first deployment, the real peer
-  address is checked once and the setting narrowed if it is stable (task T080).
+  address is checked once and the setting narrowed if it is stable (task T081).
 
 **Cloudflare Turnstile**
 
