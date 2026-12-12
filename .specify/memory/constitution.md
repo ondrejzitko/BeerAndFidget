@@ -151,17 +151,32 @@ choices.
 ### P12 – Workflow
 
 - Changes MUST reach main only via pull requests, squash merged.
-- Feature PRs MUST implement a single task (or a small group of closely related tasks) from
-  tasks.md. Documentation, constitution and maintenance PRs are exempt but MUST have a single
-  purpose.
+- Feature work MUST be delivered as one PR per phase or user story of tasks.md. Inside the PR,
+  each task MUST be its own commit whose message references the task ID (for example `T012`).
+  Documentation, constitution and maintenance PRs are exempt but MUST have a single purpose.
 - Commit messages MUST follow Conventional Commits.
 - Everything in the repository MUST be in English, except localization resources (P13).
 - Every PR MUST receive an automated review by a separate Claude instance that checks the change
-  against this constitution. The review is advisory; a human makes the merge decision.
+  against this constitution, for security problems and for missing tests of new behavior, and
+  gives a verdict of PASS or BLOCK. The review MUST be a required check that fails on BLOCK, on
+  any error and when no verdict is given.
+- Every feature PR description MUST list its task IDs and the tests it adds, and state whether the
+  security exception below applies.
+- A PR MAY be merged automatically (GitHub auto-merge, squash) once all required checks pass: the
+  CI build with all tests (P5) and the automated review.
+- **Security exception**: PRs that change authentication, authorization, password handling,
+  sessions or abuse protection MUST NOT be auto-merged. A human reads the automated review comment
+  and the list of added tests, then merges. Constitution amendments are never auto-merged either
+  (see Governance).
+- After each user story is merged, a human MUST check its behavior using that story's scenarios in
+  quickstart.md.
 
-**Rationale**: a readable history and changes that are easy to review.
+**Rationale**: the human reviews behavior and security-sensitive changes instead of every line of
+code; routine changes merge once machines have verified them.
 
-**Verification**: branch ruleset on main; AI review of every PR; human review.
+**Verification**: branch ruleset on main with the CI build and the automated review as required
+checks; the automated review checks the PR description; human merge of security-exception PRs;
+human behavior check after each user story.
 
 ### P13 – Localization
 
@@ -211,6 +226,7 @@ reused: a removed principle keeps its ID retired.
 - Every plan checks itself against all principles before design and again before implementation.
 - A deviation from a SHOULD rule MUST be documented with its reason in the plan of the affected
   feature.
-- The automated PR review (P12) and the human reviewer check every PR against this constitution.
+- The automated PR review (P12) checks every PR against this constitution. A human additionally
+  reviews PRs under the P12 security exception and every amendment.
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-11
+**Version**: 1.3.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-12
