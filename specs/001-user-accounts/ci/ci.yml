@@ -1,0 +1,41 @@
+# DRAFT. A human copies this file to .github/workflows/ci.yml right after the Setup PR (constitution P9).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Required status check on main (constitution P5, P12).
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - run: dotnet restore
+      # The build also generates the OpenAPI document (constitution P4).
+      - run: dotnet build --no-restore --configuration Release
+      # Unit, integration (Testcontainers), UI and architecture tests.
+      - run: dotnet test --no-build --configuration Release
+      # Client download budget (research R16). The script is added in Phase 2;
+      # until then this step does nothing, so the workflow never needs changing.
+      - name: Check client download size
+        run: |
+          if [ -f build/check-client-size.sh ]; then
+            bash build/check-client-size.sh
+          else
+            echo "build/check-client-size.sh not present yet; skipping."
+          fi
